@@ -1,89 +1,95 @@
-# Requirements — Module 1: The Gemini Call
+# Requirements: Module 2 — RAG over the Finance Handbook
 
 ## Goal
-
-Fill the body of `call_gemini(message_text, system_instruction)` in `gemini_client.py` so that FinnacleDesk can ask Google's Gemini model a question and report the real token counts that Google charges for. The function must retry when Gemini is busy, give up after three tries, and measure how long the whole exchange takes, so employees see accurate wait times and the desk tracks its AI costs correctly.
+Enable FinnacleDesk to answer Finance policy questions using the company handbook as the source of truth, not Gemini's training data. The finance team must be able to verify every answer by checking the cited rules, so only rules that the search actually found are shown as sources. Hallucinated rule IDs (like FIN-099) must never appear.
 
 ## Functional Requirements
 
-### FR1: Call Gemini with the right arguments
+### FR1: Parse the handbook into searchable rules
+**Requirement:** `split_into_rules(text)` splits the cleaned handbook text into 12 separate rules, one per heading that matches the pattern `### **[RULE_ID] [TITLE]**` (e.g., `### **FIN-001 Meals**`).
 
-`call_gemini()` creates a Gemini client using `genai.Client(api_key=os.getenv("GEMINI_API_KEY"))` and calls `client.models.generate_content()` with:
-- `model=MODEL_NAME` (the given constant `"gemini-3.5-flash-lite"`)
-- `contents=message_text` (the employee's question)
-- `config=types.GenerateContentConfig(system_instruction=system_instruction)` (the desk's persona)
+**Each rule contains:**
+- `rule_id`: the ID extracted from the heading (e.g., "FIN-001")
+- `title`: the title extracted from the heading (e.g., "Meals")
+- `text`: the rule's content, from the end of its heading to the start of the next heading, with whitespace trimmed
+- `full_content`: the text that will be embedded, formatted as `"{rule_id} {title}\n\n{text}"`
 
-**Test:** `test_it_sends_the_question_and_the_instruction` checks that the fake client receives the correct model name, message text, and system instruction.
-
-### FR2: Return the reply text
-
-The function reads the reply text from the response's `.text` attribute and returns it in the dict as `reply`. If the response has no text, `reply` is `""` (an empty string, not None).
-
-**Test:** `test_it_returns_the_answer` asserts that `call_gemini(...)[' reply"]` equals the fake Gemini's answer text.
-
-### FR3: Return the real token counts
-
-The function reads three token counts from `response.usage_metadata`:
-- `prompt_token_count` → returned as `input_tokens`
-- `candidates_token_count` → returned as `output_tokens`
-- `total_token_count` → returned as `total_tokens`
-
-These go into the returned dict's `usage_metadata` field as a nested dict with those three keys. LangSmith reads these values to calculate cost; they must never be estimated or invented.
-
-**Test:** `test_it_returns_the_real_token_counts` asserts that the returned `usage_metadata` dict exactly matches the fake response's counts.
-
-### FR4: Retry on failure, up to 3 attempts total
-
-If `generate_content()` raises any exception, the function waits a little and tries again. It makes at most **3 attempts in all** (not 3 retries after the first try — 3 total). The wait grows each time: tenacity's `wait_exponential(multiplier=1, min=1, max=4)` means 1 second before the second try, up to 4 seconds before the third.
-
-The retry decorator is applied **inside** the `@traceable` decorator (the traceable line stays exactly as given), so LangSmith sees one span per message, not one span per attempt.
-
-**Test:** `test_a_failure_is_retried` gives the fake client a plan of [fail once, then succeed] and asserts that it was called twice. `test_it_gives_up_after_three_attempts` gives it five failures and asserts it was called exactly three times.
-
-### FR5: Raise GeminiAPIError after all retries fail
-
-If all 3 attempts fail, the function raises `GeminiAPIError` (the given exception class) with a short message like `"Gemini unavailable after 3 attempts"`. The handler catches this and shows the employee a friendly message.
-
-**Test:** `test_it_gives_up_after_three_attempts` uses `pytest.raises(GeminiAPIError)` to confirm the exception is raised.
-
-### FR6: Measure the total duration
-
-The function captures the wall-clock time from the moment it starts to the moment it returns, **including all retry waits**. This goes in the returned dict as `duration` (a float, in seconds). The handler shows this to the employee as "seconds", so it must reflect the real wait they experienced.
-
-**Test:** `test_it_reports_how_long_the_call_took` asserts that `duration` is a number ≥ 0.
-
-## Guardrails
-
-### G1: The API key is never exposed
-
-- The key is read from `os.getenv("GEMINI_API_KEY")` at call time (not import time), so a missing key doesn't crash the application on startup.
-- The key is never printed, logged, or written into any file, including logs, test output, or trace metadata.
-- Code enforcement: no `print(api_key)`, no `logger.info(api_key)`, no string interpolation of the key into messages. The tests use a fake key `"test-key-not-real"`, which is safe; the real key stays in `.env` and is git-ignored.
-
-**Test:** Manual inspection of the code and the finish checklist's key-search command: `git diff --cached --name-only | xargs grep -lsE "AIza[0-9A-Za-z_-]{30}|lsv2_[a-z]{2}_"` must find nothing.
-
-### G2: Given code is unchanged
-
-The given files (`handler.py`, `main.py`, `ask.py`, `check.py`, `ui/`, `tests/test_module1.py`) and the given parts of `gemini_client.py` (imports, `MODEL_NAME`, `GeminiAPIError`, the `@traceable` line) must not change. This ensures the desk's other pieces keep working and the tests stay locked.
-
-**Test:** Manual diff review before commit; the checklist confirms only `gemini_client.py` changes.
-
-### G3: The @traceable decorator stays in place
-
-The `@traceable` line above `call_gemini()` must remain exactly as given, so LangSmith records each call with its model name, tokens, and cost. The retry logic happens inside the traced function, so LangSmith sees the final outcome, not each individual attempt.
-
-**Test:** Visual inspection of the decorator in the code; the checklist confirms it.
-
-## Out of Scope
-
-- Multi-turn conversations (Module 3)
-- Image attachments (later module)
-- Streaming responses (not in the scope of this course)
-- Custom retry strategies beyond the specified exponential back-off
-- Logging each retry attempt (the `@traceable` line is enough; no extra logs)
+**Test:** `uv run pytest tests/test_module2.py::test_the_handbook_splits_into_its_12_rules` passes, confirming 12 rules with valid IDs. `test_each_rule_has_its_id_title_and_text` confirms FIN-001 contains "2,500" but not "FIN-003", proving rules don't swallow each other.
 
 ---
 
-**Verification Summary**
+### FR2: Find the most relevant handbook rules for a question
+**Requirement:** `search(question)` returns the TOP_K (5) most relevant handbook passages, ranked by semantic similarity (cosine similarity of embeddings).
 
-All requirements have direct test coverage in `tests/test_module1.py` except the guardrails, which are verified by manual inspection and the finish checklist. The module is done when `uv run pytest tests/test_module1.py` passes, `uv run ask.py` shows real token counts > 0, and `uv run check.py` passes every line.
+**Each passage contains:**
+- All metadata fields: `rule_id`, `title`, `text`, `source`
+- `score`: a number from 0.0 to 1.0, calculated as `max(0.0, 1.0 - cosine_distance)`, where higher scores mean better matches
+
+**The passages are sorted best-first** (highest score first).
+
+**Test:** `test_the_closest_rule_comes_first` verifies that with a fake embedder pointing at FIN-003, that rule comes first with score > 0.99. `test_passages_are_best_first_with_all_their_fields` confirms descending score order, 0-1 range, and all required fields present.
+
+---
+
+### FR3: Show only verified sources
+**Requirement:** `found_rule_ids(reply, passages)` extracts rule IDs from Gemini's reply text and filters them: only IDs that appear in the `passages` list (what the search found) are returned. 
+
+**The order matters:** IDs are returned in the order they first appear in the reply, with no duplicates.
+
+**Rule ID format:** uppercase letters, hyphen, three digits (e.g., FIN-001, AUTO-001, HR-017), matching the pattern `\b[A-Z]+-\d{3}\b`.
+
+**Test:** `test_only_rule_ids_the_search_found_are_kept` verifies that when the reply mentions "FIN-099 and FIN-001" but passages only contain FIN-001 and FIN-003, the result is `["FIN-001"]` only. `test_a_made_up_rule_is_never_shown_as_a_source` runs the full handler and confirms FIN-099 (made up) doesn't appear in citations even though the reply mentions it.
+
+---
+
+## Guardrails
+
+### G1: No hallucinated sources
+**What must never happen:** A rule ID that the search didn't find must never be shown as a source to the user.
+
+**How code enforces it:** `found_rule_ids()` uses a whitelist: it starts with the `passages` list (what the search found), extracts all rule IDs from the reply using regex, then returns only the IDs that exist in both lists. If Gemini invents FIN-099, it won't be in `passages`, so it won't be in the returned list.
+
+**Verified by:** Test `test_a_made_up_rule_is_never_shown_as_a_source` explicitly checks this scenario.
+
+---
+
+### G2: Scores must be valid
+**What must never happen:** A passage's score must never be negative or greater than 1.0, as this would break the UI's confidence display and citation ranking.
+
+**How code enforces it:** `search()` clamps the score calculation: `max(0.0, 1.0 - distance)`. Even if ChromaDB returns an unexpected distance value, the score stays in the valid 0-1 range.
+
+**Verified by:** Test `test_passages_are_best_first_with_all_their_fields` asserts `all(0.0 <= s <= 1.0 for s in scores)`.
+
+---
+
+### G3: Rules must not swallow each other
+**What must never happen:** A rule's text must not include the next rule's heading or content. If FIN-001's text includes FIN-003's content, searches will return the wrong passages.
+
+**How code enforces it:** `split_into_rules()` uses regex to find all headings, then slices text between consecutive headings. Each rule's text ends where the next heading starts (or at the end of the document for the last rule).
+
+**Verified by:** Test `test_each_rule_has_its_id_title_and_text` checks that FIN-001's text contains its own content ("2,500") but not "FIN-003".
+
+---
+
+## Testing Summary
+
+| Test | Verifies |
+|------|----------|
+| `test_the_handbook_splits_into_its_12_rules` | FR1: 12 rules parsed with valid IDs |
+| `test_each_rule_has_its_id_title_and_text` | FR1 & G3: correct title, text boundaries |
+| `test_the_closest_rule_comes_first` | FR2: best match has highest score |
+| `test_passages_are_best_first_with_all_their_fields` | FR2 & G2: descending order, 0-1 scores, all fields |
+| `test_only_rule_ids_the_search_found_are_kept` | FR3: filtering to found IDs only |
+| `test_a_made_up_rule_is_never_shown_as_a_source` | FR3 & G1: hallucinated IDs excluded |
+
+All tests run with fake data (no API key needed), except the optional live test which requires a built index and `RUN_LIVE=1`.
+
+---
+
+## Success Criteria
+
+1. All tests in `tests/test_module2.py` pass (live test skipped by default)
+2. `uv run build_index.py` completes with "Rules indexed: 12"
+3. `uv run ask.py "What is my meal limit?" --as E012` returns a reply citing FIN-001, with only real rule IDs in the citations list
+4. `uv run ask.py "What does rule FIN-099 say?" --as E012` returns a reply with no citation for FIN-099 (since it's not a real rule)
+5. `uv run check.py` passes all checks

@@ -1,77 +1,95 @@
-# Requirement Verification Questions — Module 1
+# Requirement Verification Questions - Module 2
 
-These questions cover the small gaps where the prompt doesn't fully specify what to build.
-Each has options A–D plus "Other". My recommended option is marked ★ with a one-sentence reason.
+## Question 1: Handling malformed handbook entries
+If the handbook has text before the first rule heading (like the introduction section), or text after the last rule, what should `split_into_rules()` do?
 
----
+**A.** Skip any text before the first rule heading and after the last rule (only return the 12 rules between headings).  
+**B.** Include the introduction as rule_id="INTRO" and anything after the last rule as rule_id="APPENDIX".  
+**C.** Fail with an error if there's unexpected text.  
+**D.** Other (please describe):
 
-## Q1: What should `call_gemini()` return when Gemini sends back an empty text field?
+**Recommended:** A — the handbook has an introduction section that is not a rule, and we should only index the 12 actual rules.
 
-The docstring says `reply` should be `""` if there is no text. That matches the prompt rule.
-But `handler.py` checks `if "reply" in result and result["reply"]` — an empty string is falsy,
-so the handler would still return a reply to the employee. No question here; just confirming.
+**Assumption:** The handbook format is stable (headings always match the pattern), and we only index sections with valid rule IDs.
 
-*(No answer needed — the docstring and the rules agree: return `""`. Noted as an assumption.)*
-
----
-
-## Q2: Where should the retry decorator (`@retry`) go relative to `@traceable`?
-
-The order of decorators changes what LangSmith sees. Two sensible options:
-
-- **A.** `@traceable` on the outside, `@retry` on the inside (retry wraps the raw Gemini call,
-  LangSmith traces the whole thing including retries as one span). ★ Recommended — LangSmith then
-  sees one span per user message with the final token counts, which is what the cost dashboard needs.
-
-- **B.** `@retry` on the outside, `@traceable` on the inside (each attempt is its own LangSmith span).
-  This gives more detail but creates multiple spans per message and can inflate cost estimates.
-
-- **C.** Put retry logic inside the function body with a manual loop, no `@retry` decorator.
-  Avoids decorator-ordering complexity but means writing the back-off logic by hand.
-
-- **D.** Use `@retry` only; remove `@traceable`.
-  Not allowed — the prompt says keep `@traceable` as-is.
-
-- **Other (please describe):**
-
-[Answer]: A — @traceable wraps the whole retry; LangSmith sees one span per message with the final tokens and cost.
+[Answer]: A
 
 ---
 
-## Q3: Should `duration` measure only the successful final call, or the total wall-clock time including all retries?
+## Question 2: Score boundary enforcement
+When converting Chroma's cosine distance to a score (1 - distance), should we clamp negative scores to 0.0?
 
-- **A.** Total wall-clock time from the first attempt to the final result, including waits. ★ Recommended —
-  this is what `handler.py` shows the employee as "seconds", so it should reflect the real wait.
+**A.** Yes, clamp: `max(0.0, 1.0 - distance)` to guarantee scores are always between 0 and 1.  
+**B.** No, trust that cosine distance from Chroma is always between 0 and 1, so 1 - distance is naturally in range.  
+**C.** Clamp both ends: `max(0.0, min(1.0, 1.0 - distance))` for extra safety.  
+**D.** Other (please describe):
 
-- **B.** Only the duration of the last (successful) attempt.
+**Recommended:** A — defensive programming ensures the score is always in the promised 0-1 range, even if Chroma's output is unexpected.
 
-- **C.** Sum of all attempt durations, excluding the wait time between them.
+**Assumption:** Scores are only used for display and comparison; a score of 0.0 means "not similar at all."
 
-- **D.** It doesn't matter as long as it's a non-negative float.
-
-- **Other (please describe):**
-
-[Answer]: A — Total wall-clock time including all retries and waits, as the docstring says "including any retries".
+[Answer]: A
 
 ---
 
-## Assumptions I am already making (no answer needed)
+## Question 3: Rule ID extraction order
+When extracting rule IDs from the reply in `found_rule_ids()`, should we preserve multiple mentions of the same ID?
 
-1. `MODEL_NAME = "gemini-3.5-flash-lite"` stays exactly as given, even though this model name may
-   not exist yet on the public Gemini API. The live test (`RUN_LIVE=1`) is out of scope for Module 1.
+**A.** No, return each ID only once, in the order it first appears in the reply.  
+**B.** Yes, return all mentions, so if the reply says "FIN-001... and FIN-001 again", FIN-001 appears twice in the result.  
+**C.** Return each ID once, but sorted by how many times the reply mentions it (most frequent first).  
+**D.** Other (please describe):
 
-2. `os.getenv("GEMINI_API_KEY")` is called at call time (inside the function), not at import time,
-   so a missing key doesn't crash on startup.
+**Recommended:** A — the desk shows sources as a list, so each rule should appear once. The order matters because the first-mentioned rule is likely the most relevant to the user.
 
-3. The `wait_exponential(multiplier=1, min=1, max=4)` values come directly from the prompt rules.
-   I will not adjust them.
+**Assumption:** The UI displays sources as a de-duplicated list.
 
-4. Any exception from `generate_content` (not just specific HTTP errors) is retried, because the
-   tests use a plain `RuntimeError` as the simulated failure, and tenacity retries all exceptions
-   by default.
+[Answer]: A
 
-5. I will not change `pyproject.toml`, `tests/test_module1.py`, or any given file.
+---
 
-6. No extra logging for each retry attempt — the existing `@traceable` line already records the call,
-   and the logger instance at the top of `gemini_client.py` is only for demonstration. The key and
-   settings are never logged.
+## Question 4: Empty search results
+If the handbook index is empty or the search returns no results (edge case), what should `search()` return?
+
+**A.** An empty list `[]`.  
+**B.** Raise an exception so the caller knows something is wrong.  
+**C.** Return a placeholder passage with rule_id="NONE" and a message.  
+**D.** Other (please describe):
+
+**Recommended:** A — `handler.py` already checks `if passages:` and handles both cases (passages found or not). An empty list fits that pattern cleanly.
+
+**Assumption:** The index is built correctly before search is called; this is an edge case only.
+
+[Answer]: A
+
+---
+
+## Question 5: Text trimming in split_into_rules
+Should each rule's `text` field have leading/trailing whitespace stripped?
+
+**A.** Yes, strip whitespace from the text field so rules are clean and consistent.  
+**B.** No, keep the original spacing exactly as it appears in the handbook.  
+**C.** Strip blank lines but preserve indentation (for lists and structure).  
+**D.** Other (please describe):
+
+**Recommended:** A — clean text is easier to display and embed, and the handbook's spacing is from Google Docs export, not meaningful structure.
+
+**Assumption:** Whitespace in the handbook is not semantically important.
+
+[Answer]: A
+
+---
+
+## Question 6: Case sensitivity in found_rule_ids
+Should rule ID extraction be case-sensitive?
+
+**A.** Yes, only match uppercase rule IDs like `FIN-001`, not `fin-001` or `Fin-001`.  
+**B.** No, match any case variant and normalize to uppercase in the output.  
+**C.** Match any case but preserve the case as written in the reply.  
+**D.** Other (please describe):
+
+**Recommended:** A — the handbook and test use uppercase consistently (the RULE_ID pattern is `[A-Z]+-\d{3}`), and Gemini's replies will follow that format because the passages it sees use uppercase.
+
+**Assumption:** Gemini will cite rule IDs in the same case as they appear in the handbook passages (uppercase).
+
+[Answer]: A

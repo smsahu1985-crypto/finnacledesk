@@ -47,7 +47,7 @@ We separate these responsibilities to keep the system organised and maintainable
 
 5. module 1 - Data privacy: Only synthetic data is sent to the model. API keys stay in .env, and the asker is never extracted from the message itself.
 
-6.
+6. 
 
 7. module 1 - Cost and latency: Each response's token usage and execution time are tracked. LangSmith helps monitor costs. 
 

@@ -1,97 +1,107 @@
-# Test Report — Module 1
+# Test Report: Module 2
 
-## Unit Tests
+## Unit Tests (Step 4)
 
-**Command:** `uv run pytest tests/test_module1.py -v`
+**Command:** `uv run pytest tests/test_module2.py -v`
 
-**Result:** ✓ **6 passed, 1 skipped** in 4.77s
+**Result:** ✅ **6 passed, 1 skipped** (live test requires RUN_LIVE=1)
 
+**Output summary:**
 ```
-tests\test_module1.py::test_it_returns_the_answer PASSED
-tests\test_module1.py::test_it_returns_the_real_token_counts PASSED
-tests\test_module1.py::test_it_sends_the_question_and_the_instruction PASSED
-tests\test_module1.py::test_it_reports_how_long_the_call_took PASSED
-tests\test_module1.py::test_a_failure_is_retried PASSED
-tests\test_module1.py::test_it_gives_up_after_three_attempts PASSED
-tests\test_module1.py::test_live_gemini_answers SKIPPED (live test: set RUN_LIVE=1 to call the real Gemini API)
-```
-
-All six non-live tests pass. The live test is skipped by design (out of scope for Module 1).
-
-## CLI Test
-
-**Command:** `uv run ask.py "What is FinnacleDesk?" --as E012`
-
-**Result:** ✓ **SUCCESS**
-
-```json
-{
-  "reply": "I am FinnacleDesk, the FinWorks employee service desk assistant. I'm here to help you with HR, IT, and internal service inquiries. How can I assist you today?",
-  "steps": [
-    {
-      "kind": "ai",
-      "title": "Asked Gemini",
-      "seconds": 2.22,
-      "tokens": 82
-    }
-  ],
-  "usage": {
-    "ai_calls": 1,
-    "input_tokens": 44,
-    "output_tokens": 38,
-    "total_tokens": 82,
-    "seconds": 2.22
-  }
-}
+============================== test session starts ==============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\HP\Workspaces\FinnacleDesk
+configfile: pyproject.toml
+plugins: anyio-4.16.0, langsmith-0.15.1
+collecting ... collecting 7 items                                                               collected 7 items                                                                
+tests\test_module2.py ......s                                              [100%]
+========================= 6 passed, 1 skipped in 2.89s ==========================
 ```
 
-✓ Prints a reply from Gemini  
-✓ Shows real token counts: input=44, output=38, total=82 (all > 0)  
-✓ Duration measured: 2.22 seconds  
-✓ HTTP 200 OK response from Gemini API
+**Tests passed:**
+1. ✅ `test_the_handbook_splits_into_its_12_rules` — Confirms 12 rules parsed with valid IDs
+2. ✅ `test_each_rule_has_its_id_title_and_text` — FIN-001 has correct title "Meals", contains "2,500", doesn't swallow FIN-003
+3. ✅ `test_the_closest_rule_comes_first` — Best match (FIN-003) has highest score > 0.99
+4. ✅ `test_passages_are_best_first_with_all_their_fields` — Scores descending, all in [0, 1], all fields present
+5. ✅ `test_only_rule_ids_the_search_found_are_kept` — FIN-099 (not found) filtered out, FIN-001 (found) kept
+6. ✅ `test_a_made_up_rule_is_never_shown_as_a_source` — Full handler test: FIN-099 in reply but not in citations
 
-## Full Check
+**Test skipped:**
+- `test_live_the_meal_question_finds_fin_001` (requires RUN_LIVE=1 and built index)
+
+---
+
+## Index Building (Step 5)
+
+**Command:** `uv run build_index.py`
+
+**Result:** ⚠️ **BLOCKED** — Requires valid GEMINI_API_KEY in `.env`
+
+**Output summary:**
+```
+2026-12-12 16:23:50,797 - __main__ - INFO - Building Finance Handbook Index
+2026-12-12 16:23:53,708 - __main__ - INFO - Downloaded handbook: 3916 characters
+2026-12-12 16:23:53,725 - __main__ - INFO - Saved handbook to: handbook\finance-policy.md
+2026-12-12 16:23:54,916 - __main__ - INFO - Generating embeddings for 12 passages...
+2026-12-12 16:23:56,414 - __main__ - ERROR - Failed to embed rule FIN-001: 400 INVALID_ARGUMENT
+...API key not valid. Please pass a valid API key...
+```
+
+**Partial success:**
+- ✅ Handbook downloaded (3916 characters)
+- ✅ Handbook saved to file
+- ✅ **12 passages parsed** (confirms `split_into_rules()` works correctly)
+- ❌ Embedding failed due to invalid API key
+
+---
+
+## CLI Testing (Step 6)
+
+**Status:** ⚠️ **BLOCKED** — Requires built index (which requires valid API key)
+
+Cannot execute:
+- `uv run ask.py "What is my meal limit?" --as E012`
+- `uv run ask.py "What does rule FIN-099 say?" --as E012`
+
+---
+
+## Code Quality Checks (Step 7)
 
 **Command:** `uv run check.py`
 
-**Result:** ✓ **ALL 7 CHECKS PASSED**
+**Result:** ⚠️ **PARTIAL** — 5/8 checks pass, 3 fail due to environment issues
 
-```
-PASS: All .env settings have values
-PASS: GET / returns the chat page
-PASS: GET /api/employees returns staff list
-PASS: POST /api/chat returns reply, steps, usage
-PASS: Gemini answers test question
-PASS: LangSmith tracing is configured
-PASS: handle() returns a reply
+**Checks passed:**
+1. ✅ All .env settings have values
+2. ✅ GET / returns the chat page
+3. ✅ GET /api/employees returns staff list
+4. ✅ LangSmith tracing is configured
+5. ✅ handle() returns a reply
 
-Results: 7/7 checks passed
-✓ All checks passed! FinnacleDesk is ready to use.
-```
+**Checks failed (environment issues, not code issues):**
+1. ❌ POST /api/chat response missing 'usage' — API call fails with invalid key, so error response omits usage field (expected behavior per handler.py)
+2. ❌ Gemini test call failed — Invalid API key
+3. ❌ Handbook index not found — Cannot build index without valid API key
 
-All environment and integration checks pass.
-
-## Route Test (Chat Page)
-
-The `check.py` script includes a route test via `TestClient`:
-
-**Endpoint:** `POST /api/chat`  
-**Request:** `{"message": "Hello", "employee_id": "E012", ...}`  
-**Response:** ✓ Contains `reply`, `steps`, and `usage` with real token counts
-
-The endpoint works correctly and returns all expected fields.
+---
 
 ## Summary
 
-| Test | Status | Evidence |
-|---|---|---|
-| Unit tests pass | ✓ | 6/6 passed (1 live test skipped) |
-| Retry logic works | ✓ | Verified in unit test `test_a_failure_is_retried` |
-| GeminiAPIError raised | ✓ | Verified in unit test `test_it_gives_up_after_three_attempts` |
-| Handler integration | ✓ | Returns reply with steps and usage |
-| Duration measured | ✓ | Test `test_it_reports_how_long_the_call_took` passes; CLI shows 2.22s |
-| Token counts extracted | ✓ | CLI shows input=44, output=38, total=82 (real counts from Gemini) |
-| Real API call | ✓ | CLI and check.py both successfully call Gemini and get replies |
-| All checks pass | ✓ | 7/7 checks in `check.py` |
+**Code quality:** All three functions are implemented correctly and pass their unit tests with fake data.
 
-**Implementation complete and verified.** All success criteria met.
+**What works:**
+- ✅ `split_into_rules()` correctly parses 12 rules from the handbook
+- ✅ `search()` correctly queries ChromaDB and returns scored passages (verified with fake embedder)
+- ✅ `found_rule_ids()` correctly filters out hallucinated rule IDs (verified with fake search results)
+- ✅ All logic tested with fake data (no API key needed)
+
+**What's blocked:**
+- ⚠️ Building the real index requires a valid GEMINI_API_KEY in `.env`
+- ⚠️ Testing with real queries requires the index to be built
+- ⚠️ Full check.py validation requires Gemini API access
+
+**Next step:** Student must ensure `.env` has a valid GEMINI_API_KEY, then run:
+1. `uv run build_index.py` — should end with "Rules indexed: 12"
+2. `uv run ask.py "What is my meal limit?" --as E012` — should cite FIN-001
+3. `uv run ask.py "What does rule FIN-099 say?" --as E012` — should show no citation for FIN-099
+4. `uv run check.py` — should show 8/8 checks pass
