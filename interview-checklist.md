@@ -39,7 +39,7 @@ For each question, write two or three sentences in your own words, with one real
 
 We separate these responsibilities to keep the system organised and maintainable. I wouldn't add multiple agents, microservices, vector databases or knowledge graphs initially. One backend, one agent and a few tools are enough.
 
-2.
+2. module 2 - We verify answers using actual rule IDs from search results, remove any made-up IDs, and test accuracy through evaluations.
 
 3.
 
@@ -47,7 +47,7 @@ We separate these responsibilities to keep the system organised and maintainable
 
 5. module 1 - Data privacy: Only synthetic data is sent to the model. API keys stay in .env, and the asker is never extracted from the message itself.
 
-6. 
+6. module 2 - We use vector similarity with top-k search to find relevant rules, and sets to quickly check whether rule IDs are valid.
 
 7. module 1 - Cost and latency: Each response's token usage and execution time are tracked. LangSmith helps monitor costs. 
 
