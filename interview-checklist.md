@@ -35,11 +35,22 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
+1. module 1 - The chat page is where you interact with Frontier. The server handles requests, security and databases. `handle()` receives your message and passes it to the agent. The agent understands your request and decides what needs to be done, while tools execute tasks like searching news and retrieving research.
+
+We separate these responsibilities to keep the system organised and maintainable. I wouldn't add multiple agents, microservices, vector databases or knowledge graphs initially. One backend, one agent and a few tools are enough.
+
 2.
+
 3.
-4.
-5.
+
+4. module 1 - The system retries three times with increasing delays. If all attempts fail, it apologises and returns an error. A Wi-Fi check confirms connectivity.
+
+5. module 1 - Data privacy: Only synthetic data is sent to the model. API keys stay in .env, and the asker is never extracted from the message itself.
+
 6.
-7.
-8.
+
+7. module 1 - Cost and latency: Each response's token usage and execution time are tracked. LangSmith helps monitor costs. 
+
+8. module 1 - I worked module by module, implementing the assigned features and testing them along the way. Git tags mark the completed stages, while Kiro's guide-history records its recommendations and development guidance.
+
+I used Kiro for assistance but reviewed its suggestions rather than blindly accepting them. For example, I rejected rewriting Git history to remove the large model file because it risked disrupting teammates; keeping history intact and distributing the model separately was safer.

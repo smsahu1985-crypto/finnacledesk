@@ -32,6 +32,7 @@ class GeminiAPIError(Exception):
 # It reads the token counts from the "usage_metadata" in the dict you return.
 @traceable(run_type="llm", name="gemini_call",
            metadata={"ls_provider": "google_genai", "ls_model_name": MODEL_NAME})
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=4), reraise=True)
 def call_gemini(message_text: str, system_instruction: str) -> dict:
     """Ask Gemini one question and return its answer with the real token counts.
 
@@ -49,4 +50,51 @@ def call_gemini(message_text: str, system_instruction: str) -> dict:
       usage_metadata (prompt_token_count, candidates_token_count, total_token_count);
     - duration: the seconds the call took, including any retries.
     """
-    raise NotImplementedError("Module 1: fill in call_gemini()")
+    start_time = time.time()
+    
+    try:
+        # Create the Gemini client with the API key from environment
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise GeminiAPIError("GEMINI_API_KEY not found in environment")
+        
+        logger.info(f"Using API key (first 10 chars): {api_key[:10] if api_key else 'None'}")
+        client = genai.Client(api_key=api_key)
+        
+        # Call Gemini with the specified model, message, and system instruction
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=message_text,
+            config=types.GenerateContentConfig(system_instruction=system_instruction)
+        )
+        
+        # Extract the reply text (empty string if none)
+        reply_text = response.text if hasattr(response, 'text') and response.text else ""
+        
+        # Extract token counts from usage metadata
+        input_tokens = response.usage_metadata.prompt_token_count
+        output_tokens = response.usage_metadata.candidates_token_count
+        total_tokens = response.usage_metadata.total_token_count
+        
+        # Build the usage metadata dict
+        usage_metadata = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": total_tokens
+        }
+        
+        # Calculate total duration including any retries
+        end_time = time.time()
+        duration = end_time - start_time
+        
+        # Return the complete result
+        return {
+            "reply": reply_text,
+            "usage_metadata": usage_metadata,
+            "duration": duration
+        }
+        
+    except Exception as e:
+        # Convert any exception to our custom error type
+        # The @retry decorator will retry this, and after 3 attempts, reraise this exception
+        raise GeminiAPIError(f"Gemini unavailable after 3 attempts: {str(e)}") from e
