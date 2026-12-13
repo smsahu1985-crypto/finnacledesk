@@ -7,10 +7,10 @@ When detecting staff IDs in the guard, should we match:
 - C) E followed by exactly 3 digits, but also handle spaces (E 012)
 - D) Other (please describe)
 
-**Recommended:** A
+[Answer]: A
 **Reason:** The tests show E012 and e012, suggesting the pattern is E + 3 digits, case-insensitive. The handbook data likely uses this consistent format.
 
-[Answer]:
+
 
 ## Question 2: Multiple staff IDs in one message
 If a message mentions multiple staff IDs (e.g., "Compare E012's claims with E017's claims"), should we:
@@ -19,10 +19,10 @@ If a message mentions multiple staff IDs (e.g., "Compare E012's claims with E017
 - C) Allow if the asker's ID is among those mentioned
 - D) Other (please describe)
 
-**Recommended:** A
+[Answer]: A
 **Reason:** The guardrail's purpose is to prevent any access to other employees' data. Even if the asker mentions their own ID alongside another's, they're still asking about someone else's claims.
 
-[Answer]:
+
 
 ## Question 3: LangGraph state structure
 For the agent's state, should we track:
@@ -31,10 +31,10 @@ For the agent's state, should we track:
 - C) Minimal state with conversation only, tracking counters in function scope
 - D) Other (please describe)
 
-**Recommended:** A
+[Answer]: A
 **Reason:** We need to accumulate steps, tokens, and tool_results as we go, so they're available in the final return. LangGraph state makes this clean.
 
-[Answer]:
+
 
 ## Question 4: Tool call error handling
 When a tool call fails (raises an exception), should the agent:
@@ -43,10 +43,10 @@ When a tool call fails (raises an exception), should the agent:
 - C) Retry the tool call once before passing the error to the model
 - D) Other (please describe)
 
-**Recommended:** A
+
+[Answer]: A
 **Reason:** `model_tools.py` already handles errors by putting them in `tool_reply()` with `{"error": str(result)}`. The model can then decide to try a different approach or tell the user it couldn't complete the request.
 
-[Answer]:
 
 ## Question 5: Edge routing decision
 The edge after the model step should route to:
@@ -55,10 +55,10 @@ The edge after the model step should route to:
 - C) Tool step if tool_calls exist; END if no tool_calls OR ai_calls >= MAX_AI_CALLS
 - D) Other (please describe)
 
-**Recommended:** C
+[Answer]: C
 **Reason:** We want to stop at the limit even if the model keeps asking for tools. The routing happens after incrementing ai_calls in the model step, so we check the limit before deciding to call more tools.
 
-[Answer]:
+
 
 ## Question 6: Refusal message wording
 For the guard's refusal, should the message be:
@@ -67,10 +67,10 @@ For the guard's refusal, should the message be:
 - C) Minimal: "Access denied."
 - D) Other (please describe)
 
-**Recommended:** A
+[Answer]: A
 **Reason:** Generic is safer (doesn't reveal whether the other ID exists) and clearer about the policy, while still being friendly for the help desk context.
 
-[Answer]:
+
 
 ---
 
