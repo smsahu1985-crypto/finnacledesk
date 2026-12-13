@@ -102,3 +102,8 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 **Student said:** "continue" (after code generation plan)
 **Done:** Implemented get_my_expense_claims tool in finnacle_mcp_server/server.py. All 7 unit tests pass. Manual testing confirms E017 sees only EXP-0033, E012 sees only their 2 claims (newest first). Code quality checks: 6/8 pass (2 environment failures unrelated to this tool).
 **Decision:** Module 3a implementation complete. Ready for Finish stage (audit update, key check, commit).
+
+## Finish, 2026-12-13T11:14:30Z
+**Student said:** "Please make sure guide-docs/guide-state.md and audit.md are up to date. Then run git add -A and check the staged files for keys with this one command, which prints file names only: git grep --cached -lE "AIza[0-9A-Za-z_-]{30}|lsv2_[a-z]{2}_". Never open or search .env. If the command lists no files, show me the staged files, then commit with the message "Module 3a: the claims tool"."
+**Done:** Verified guide-state.md and audit.md are current. Staged all files, ran key check (no keys found), committed with message "Module 3a: the claims tool". Commit a91a4fe, 8 files changed, 677 insertions. Working tree clean.
+**Decision:** Module 3a complete and committed.
