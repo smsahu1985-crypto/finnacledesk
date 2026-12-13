@@ -41,7 +41,7 @@ We separate these responsibilities to keep the system organised and maintainable
 
 2. module 2 - We verify answers using actual rule IDs from search results, remove any made-up IDs, and test accuracy through evaluations.
 
-3.
+3. module 3a - The agent isn't allowed to view others' claims, handle unverified requests, loop infinitely, decide claim outcomes, or approve things alone. It’s enforced directly in code—not just prompts—by removing the employee-ID input, blocking bad requests before the AI runs, capping tool use at 4 calls, keeping decision logic in code, and requiring manager sign-off.
 
 4. module 1 - The system retries three times with increasing delays. If all attempts fail, it apologises and returns an error. A Wi-Fi check confirms connectivity.
 
