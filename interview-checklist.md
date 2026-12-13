@@ -47,11 +47,17 @@ We separate these responsibilities to keep the system organised and maintainable
 
 module 3b - The agent cannot access other employees' data, process unauthenticated inputs, or loop infinitely, and this is enforced directly in Python rather than through prompts. For example, guard.py blocks invalid requests like "e012" before the AI is ever called, and the claims tool strips the employee-ID parameter completely.
 
+module 4 - The LLM is strictly prohibited from deciding whether an expense claim passes or fails, because LLMs can be inconsistent on math and rule boundaries. Instead, the model only extracts fields from the receipt, while deterministic Python code in claim_decision.py evaluates the policy rules and locks in the final verdict.
+
 4. module 1 - The system retries three times with increasing delays. If all attempts fail, it apologises and returns an error. A Wi-Fi check confirms connectivity.
 
 5. module 1 - Data privacy: Only synthetic data is sent to the model. API keys stay in .env, and the asker is never extracted from the message itself.
 
 6. module 2 - We use vector similarity with top-k search to find relevant rules, and sets to quickly check whether rule IDs are valid.
+
+module 4 - The system uses a Python set of (vendor, date) tuples to detect duplicate receipts in 
+𝑂(1)
+O(1) lookup time, as demonstrated in the four_ways.py benchmark. Using a hash-based set ensures instant duplicate checks without scanning the entire claims database on every submission.
 
 7. module 1 - Cost and latency: Each response's token usage and execution time are tracked. LangSmith helps monitor costs. 
 
