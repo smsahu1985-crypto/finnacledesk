@@ -37,11 +37,15 @@ For each question, write two or three sentences in your own words, with one real
 
 1. module 1 - The chat page is where you interact with Frontier. The server handles requests, security and databases. `handle()` receives your message and passes it to the agent. The agent understands your request and decides what needs to be done, while tools execute tasks like searching news and retrieving research.
 
+module 3b - The system uses a guarded MCP architecture where incoming requests first pass through guard.py before reaching the LLM. Once validated, the model runs inside a capped 4-step tool loop (agent.py) to fetch policy rules and query data via MCP tools, like retrieving Karan's claim steps.
+
 We separate these responsibilities to keep the system organised and maintainable. I wouldn't add multiple agents, microservices, vector databases or knowledge graphs initially. One backend, one agent and a few tools are enough.
 
 2. module 2 - We verify answers using actual rule IDs from search results, remove any made-up IDs, and test accuracy through evaluations.
 
 3. module 3a - The agent isn't allowed to view others' claims, handle unverified requests, loop infinitely, decide claim outcomes, or approve things alone. It’s enforced directly in code—not just prompts—by removing the employee-ID input, blocking bad requests before the AI runs, capping tool use at 4 calls, keeping decision logic in code, and requiring manager sign-off.
+
+module 3b - The agent cannot access other employees' data, process unauthenticated inputs, or loop infinitely, and this is enforced directly in Python rather than through prompts. For example, guard.py blocks invalid requests like "e012" before the AI is ever called, and the claims tool strips the employee-ID parameter completely.
 
 4. module 1 - The system retries three times with increasing delays. If all attempts fail, it apologises and returns an error. A Wi-Fi check confirms connectivity.
 
