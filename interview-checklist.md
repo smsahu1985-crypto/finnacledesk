@@ -47,6 +47,8 @@ We separate these responsibilities to keep the system organised and maintainable
 
 module 3b - The agent cannot access other employees' data, process unauthenticated inputs, or loop infinitely, and this is enforced directly in Python rather than through prompts. For example, guard.py blocks invalid requests like "e012" before the AI is ever called, and the claims tool strips the employee-ID parameter completely.
 
+module 5 - The agent isn't allowed to approve or pay out high-risk claims on its own, as human sign-off is required for out-of-policy items. Instead, it pauses the workflow and generates an HMAC-signed approval link (links.py) that only a manager can use to authorize the payout.
+
 module 4 - The LLM is strictly prohibited from deciding whether an expense claim passes or fails, because LLMs can be inconsistent on math and rule boundaries. Instead, the model only extracts fields from the receipt, while deterministic Python code in claim_decision.py evaluates the policy rules and locks in the final verdict.
 
 4. module 1 - The system retries three times with increasing delays. If all attempts fail, it apologises and returns an error. A Wi-Fi check confirms connectivity.
@@ -58,6 +60,8 @@ module 4 - The LLM is strictly prohibited from deciding whether an expense claim
 module 4 - The system uses a Python set of (vendor, date) tuples to detect duplicate receipts in 
 𝑂(1)
 O(1) lookup time, as demonstrated in the four_ways.py benchmark. Using a hash-based set ensures instant duplicate checks without scanning the entire claims database on every submission.
+
+module 5 - The system relies on HMAC-SHA256 cryptographic signatures for tamper-proof approval links and a guarded SQL UPDATE (WHERE status = 'pending') in approvals.py. This guarantees link authenticity and prevents race conditions or double-approvals if a manager clicks the link twice.
 
 7. module 1 - Cost and latency: Each response's token usage and execution time are tracked. LangSmith helps monitor costs. 
 
