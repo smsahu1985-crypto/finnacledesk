@@ -121,3 +121,10 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 **Done:** Updated guide-state.md to Finish stage. Now staging files and checking for keys.
 
 **Decision:** Proceeding with git add, key check, and commit.
+
+## Commit, 2026-12-14T10:52:58Z
+**Student said:** "Please commit with the message "Module 5: the manager decides"."
+
+**Done:** Committed successfully. 11 files changed: links.py with four implemented functions, all Module 5 documentation in guide-docs/, and corrected test reports in guide-history/. Working tree is clean.
+
+**Decision:** Module 5 complete.
