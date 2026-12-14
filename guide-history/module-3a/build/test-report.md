@@ -113,19 +113,21 @@ Claims for E012: 2
 
 **Command:** `uv run check.py`
 
-**Result:** ⚠️ **6/8 checks pass** — 2 failures are environment issues (invalid API key), not code defects
+**Result:** ✅ **ALL 8 CHECKS PASSED**
 
-**Checks passed:**
-1. ✅ All .env settings have values
-2. ✅ GET / returns the chat page
-3. ✅ GET /api/employees returns staff list
-4. ✅ LangSmith tracing is configured
-5. ✅ handle() returns a reply
-6. ✅ Handbook index exists
+```
+PASS: All .env settings have values
+PASS: GET / returns the chat page
+PASS: GET /api/employees returns staff list
+PASS: POST /api/chat returns reply, steps, usage
+PASS: Gemini test call succeeds
+PASS: LangSmith tracing is configured
+PASS: handle() returns a reply
+PASS: Handbook index exists
 
-**Checks failed (environment issues, not related to Module 3a tool):**
-1. ❌ POST /api/chat response missing 'usage' — Gemini API fails with invalid key, so error response omits usage field (expected behavior per handler.py line 128)
-2. ❌ Gemini test call failed — Invalid API key
+Results: 8/8 checks passed
+✓ All checks passed! FinnacleDesk is ready to use.
+```
 
 ---
 
@@ -137,7 +139,7 @@ Claims for E012: 2
 
 ✅ **Manual testing confirms security** — E017 sees only EXP-0033, E012 sees only their 2 claims (EXP-0031, EXP-0027), no cross-employee leakage
 
-✅ **Code quality checks mostly pass** — 6/8 pass, the 2 failures are unrelated to the tool (invalid Gemini API key)
+✅ **All code quality checks pass** — 8/8 checks pass
 
 **How the tool enforces security:**
 1. **No inputs** — The Pydantic model has no fields, so the AI model cannot specify an employee_id

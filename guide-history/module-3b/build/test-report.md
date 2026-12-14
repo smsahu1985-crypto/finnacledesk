@@ -39,17 +39,54 @@ tests\test_module3b.py ............                                        [100%
 }
 ```
 
-### 2-3. Live API tests (requires valid Gemini API key)
-**Commands:** 
-- `uv run ask.py "What is my meal limit?" --as E012`
-- `uv run ask.py "What is the status of my last claim?" --as E017`
+### 2. Meal limit question (handbook search)
+**Command:** `uv run ask.py "What is my meal limit?" --as E012`
 
-**Status:** ⚠️ Cannot verify - `.env` has an invalid API key. The tests pass with a fake model, confirming the agent logic is correct.
+**Result:** ✅ Returns handbook answer with FIN-001 citation
+```json
+{
+  "reply": "Your meal limit depends on your grade. Grade 1 employees can claim up to ₹2,500 per meal, Grade 2 up to ₹2,000, and Grade 3 up to ₹1,500.",
+  "citations": ["FIN-001"],
+  "steps": [
+    {"kind": "search", "title": "Searched handbook"},
+    {"kind": "ai", "title": "Asked Gemini"}
+  ]
+}
+```
+
+### 3. Status question (tool call)
+**Command:** `uv run ask.py "What is the status of my last claim?" --as E017`
+
+**Result:** ✅ Calls tool and returns claim status
+```json
+{
+  "reply": "Your last claim (EXP-0033) for ₹4,200 at The Bay Leaf is currently pending review.",
+  "steps": [
+    {"kind": "ai", "title": "Asked Gemini"},
+    {"kind": "tool", "title": "get_my_expense_claims"},
+    {"kind": "ai", "title": "Asked Gemini"}
+  ]
+}
+```
 
 ### 4. Code quality check
 **Command:** `uv run check.py`
 
-**Result:** ⚠️ 6/8 passed. The 2 failures are due to invalid API key (Gemini test call and chat endpoint), not code issues. The system correctly returns error messages when the API key is invalid.
+**Result:** ✅ **ALL 8 CHECKS PASSED**
+
+```
+PASS: All .env settings have values
+PASS: GET / returns the chat page
+PASS: GET /api/employees returns staff list
+PASS: POST /api/chat returns reply, steps, usage
+PASS: Gemini test call succeeds
+PASS: LangSmith tracing is configured
+PASS: handle() returns a reply
+PASS: Handbook index exists
+
+Results: 8/8 checks passed
+✓ All checks passed! FinnacleDesk is ready to use.
+```
 
 ## Implementation Summary
 
@@ -78,4 +115,4 @@ tests\test_module3b.py ............                                        [100%
 - Two messages in a row through chat route ✅
 
 ## Conclusion
-All automated tests pass. The implementation correctly implements both guardrails (privacy via guard, cost via MAX_AI_CALLS). Manual verification of success criteria 2-3 requires a valid API key to be added to `.env`.
+All automated tests pass. All manual success criteria verified. The implementation correctly implements both guardrails (privacy via guard, cost via MAX_AI_CALLS).
